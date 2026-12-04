@@ -89,7 +89,7 @@ curl -sI https://services.omabrowse.com/connectivitycheck   # 204
 curl -s  https://services.omabrowse.com/ | head -1           # OmaBrowse services
 curl -sI https://services.omabrowse.com/bangs.json           # 200 (may take a minute after first start)
 curl -sI https://services.omabrowse.com/dict/                # 200
-curl -s  https://services.omabrowse.com/ubo/assets.json | head -c 200
+curl -s --compressed -H "Accept-Encoding: br" https://services.omabrowse.com/ubo/assets.json | head -c 200   # brotli only; plain curl gets 406
 ```
 
 Open `https://crash.omabrowse.com/` and sign in with GitHub.
