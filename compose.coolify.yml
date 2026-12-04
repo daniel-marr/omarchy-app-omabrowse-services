@@ -1,0 +1,119 @@
+# OmaBrowse services for Coolify.
+# Coolify's proxy owns ports 80/443 and the HTTPS certificates, so nothing
+# here publishes a port. Two public names:
+#   services.omabrowse.com -> nginx:8080   (extensions, filter lists,
+#                                          dictionaries, components, bangs)
+#   crash.omabrowse.com    -> crash:8080   (crash uploads and the report UI)
+services:
+  nginx:
+    init: true
+    read_only: true
+    build:
+      context: ./svc/nginx
+      dockerfile: Dockerfile.coolify
+    environment:
+      # Coolify routes the domain set on this service to container port 8080.
+      - SERVICE_FQDN_NGINX_8080
+    expose:
+      - "8080"
+    volumes:
+      - type: tmpfs
+        target: /tmp
+        tmpfs: { size: 5.12e+8 }
+    shm_size: 512mb
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    depends_on:
+      - ext_proxy
+      - ext_proxy_2
+      - ubo_proxy
+    restart: unless-stopped
+
+  ubo_proxy:
+    read_only: true
+    build: ./svc/ubo
+    restart: unless-stopped
+    environment:
+      - UBO_PROXY_BASE_URL=${UBO_PROXY_BASE_URL:?}
+      - UBO_USE_ORIGINAL_UBLOCK_ASSETS=${UBO_USE_ORIGINAL_UBLOCK_ASSETS:-0}
+      - UBO_ASSETS_JSON_URL=${UBO_ASSETS_JSON_URL:-}
+      - UBO_ASSETS_JSON_SHA256=${UBO_ASSETS_JSON_SHA256:-}
+
+  ext_proxy:
+    read_only: true
+    build: ./svc/extension-proxy
+    restart: unless-stopped
+    environment:
+      - HMAC_SECRET=${HMAC_SECRET:?}
+      - PROXY_BASE_URL=${PROXY_BASE_URL:?}
+
+  # Backup for ext_proxy; nginx reaches it by this service name.
+  ext_proxy_2:
+    read_only: true
+    build: ./svc/extension-proxy
+    restart: unless-stopped
+    environment:
+      - HMAC_SECRET=${HMAC_SECRET:?}
+      - PROXY_BASE_URL=${PROXY_BASE_URL:?}
+
+  # Crash reports (svc/minidumpster).
+  crash:
+    build:
+      context: ./svc/minidumpster
+      dockerfile: Dockerfile.coolify
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    expose:
+      - "8080"
+    environment:
+      # Coolify routes the domain set on this service to container port 8080.
+      - SERVICE_FQDN_CRASH_8080
+      - PORT=8080
+      - DATA_DIR=/data
+      - SYMBOLICATOR_URL=http://symbolicator:3021
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:?}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:?}
+      - GITHUB_ORG=${GITHUB_ORG:?}
+      # Left empty: it crawls Helium's own CI builds for symbols.
+      - GITHUB_ARTIFACT_TOKEN=
+      - GITHUB_ISSUE_REPO=${GITHUB_ISSUE_REPO:-}
+      - GITHUB_ISSUE_TEMPLATE=${GITHUB_ISSUE_TEMPLATE:-}
+      - SESSION_SECRET=${SESSION_SECRET:?}
+      - SYMBOL_UPLOAD_TOKEN=${SYMBOL_UPLOAD_TOKEN:?}
+      - PUBLIC_BASE_URL=${CRASH_PUBLIC_BASE_URL:?}
+      - MAX_DUMP_SIZE_MB=${MAX_DUMP_SIZE_MB:-20}
+      - RETENTION_DAYS=${RETENTION_DAYS:-30}
+      - SYMBOLS_RETENTION_DAYS=${SYMBOLS_RETENTION_DAYS:-0}
+    volumes:
+      - crash-data:/data
+    depends_on:
+      - symbolicator
+
+  symbolicator:
+    build:
+      context: ./svc/minidumpster
+      dockerfile: Dockerfile.symbolicator.coolify
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    command: ["run", "-c", "/etc/symbolicator/config.yml"]
+    volumes:
+      # Symbols uploaded through the crash service, read-only.
+      - crash-data:/crashdata:ro
+      - symbolicator-cache:/data
+
+volumes:
+  # Crash reports and uploaded symbols. Back this up.
+  crash-data: {}
+  symbolicator-cache: {}

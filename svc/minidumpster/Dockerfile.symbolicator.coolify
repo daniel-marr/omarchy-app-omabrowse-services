@@ -1,0 +1,4 @@
+# Coolify: bake the config into the image. Coolify turns a missing file
+# bind mount into an empty directory, which symbolicator can't read.
+FROM ghcr.io/getsentry/symbolicator:26.11.0@sha256:ef1c1b6e2b72ebc425308aae1ac869f2f1c783e9a02aac0cdf19dd1c4937e820
+COPY symbolicator.coolify.config.yml /etc/symbolicator/config.yml

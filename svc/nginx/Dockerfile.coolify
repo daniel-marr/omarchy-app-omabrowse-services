@@ -1,0 +1,10 @@
+FROM nginx:1.30.7-alpine3.24-slim@sha256:8c950211a641ec5b23f265450517001f6bcca533666120ebe36cb4cff3d00a55
+
+RUN apk add --no-cache curl
+
+COPY nginx.coolify.conf entrypoint.coolify.sh refresh-bangs.sh refresh-dicts.sh /
+RUN chmod +x /entrypoint.coolify.sh /refresh-bangs.sh /refresh-dicts.sh
+
+HEALTHCHECK CMD curl -f -o /dev/null "http://127.0.0.1:8080/connectivitycheck"
+
+ENTRYPOINT ["/entrypoint.coolify.sh"]
