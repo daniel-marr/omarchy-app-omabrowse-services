@@ -113,7 +113,7 @@ Reports are unreadable without symbols for the exact build. After each
 release build, before publishing it:
 
 ```sh
-zip -j symbols.zip out/Default/helium
+zip -j symbols.zip out/Default/helium   # unstripped, about 1.5 GB
 curl -sS -X POST \
   -H "Authorization: Bearer $SYMBOL_UPLOAD_TOKEN" \
   --data-binary @symbols.zip \
@@ -121,9 +121,18 @@ curl -sS -X POST \
 ```
 
 `<version>` is the version in `omabrowse://version` (for example `0.20.1.1`).
-The binary is about 1.5 GB unstripped; if the upload is rejected for size,
-upload from the server itself or raise the proxy's body size limit in
-Coolify.
+The zip is about 350 MB and the reply only comes once the server has sorted
+the symbols, so expect it to take several minutes. A successful upload
+answers `"ok":true` and reprocesses any reports that were missing symbols.
+
+Coolify's proxy (Traefik) gives a request 60 seconds to arrive by default,
+so on most home connections the upload fails with `Bad Gateway` after
+exactly a minute. Raise the limit once: Servers, your server, Proxy, add
+this to the Traefik `command:` list, save and restart the proxy:
+
+```yaml
+- '--entrypoints.https.transport.respondingTimeouts.readTimeout=15m'
+```
 
 ## Notes
 
