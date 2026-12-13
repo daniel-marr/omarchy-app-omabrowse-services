@@ -137,8 +137,13 @@ async function sortSymbolDirectory(
         );
     }
 
+    // symsorter stores each file as <id[0:2]>/<id[2:]>/<kind>, so the ID is
+    // rebuilt from the two path segments it prints.
     const debugIds = [
-        ...new Set(sorted.output.match(/\b[0-9a-fA-F]{32,40}\b/g) ?? []),
+        ...new Set(
+            [...sorted.output.matchAll(/\/([0-9a-fA-F]{2})\/([0-9a-fA-F]{30,38})\/[a-z]+/g)]
+                .map((m) => (m[1] + m[2]).toLowerCase()),
+        ),
     ];
 
     logEvent('symbols_ingested', {
